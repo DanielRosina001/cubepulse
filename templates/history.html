@@ -1,0 +1,178 @@
+{% extends "layout.html" %}
+
+{% block title %}History - CubePulse{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10">
+        <div class="card shadow-lg border-0 mb-4">
+            <div class="card-body p-4">
+                <h1 class="mb-4">
+                    <i class="bi bi-clock-history"></i> Session History
+                </h1>
+
+                {% if sessions %}
+                <div class="row g-4 mb-4">
+                    {% for session in sessions %}
+                    <div class="col-md-6 col-lg-4">
+                        <div class="card h-100 border-0 shadow-sm session-card">
+                            <div class="card-body">
+                                <h5 class="card-title mb-3 d-flex justify-content-between align-items-center">
+                                    <span>
+                                        <i class="bi bi-collection-fill text-primary"></i>
+                                        <span id="session-name-{{ session.id }}">{{ session.name }}</span>
+                                    </span>
+                                    <button class="btn btn-sm btn-link text-muted p-0 rename-session-btn"
+                                            data-session-id="{{ session.id }}"
+                                            data-session-name="{{ session.name }}"
+                                            title="Rename session">
+                                        <i class="bi bi-pencil"></i>
+                                    </button>
+                                </h5>
+                                <ul class="list-unstyled mb-3 small">
+                                    <li class="mb-2">
+                                        <i class="bi bi-hash text-muted"></i>
+                                        <strong>Solves:</strong> {{ session.solve_count }}
+                                    </li>
+                                    <li class="mb-2">
+                                        <i class="bi bi-trophy text-warning"></i>
+                                        <strong>Best:</strong>
+                                        {% if session.best_time %}
+                                            {{ "%.2f"|format(session.best_time) }}s
+                                        {% else %}
+                                            N/A
+                                        {% endif %}
+                                    </li>
+                                    <li class="mb-2">
+                                        <i class="bi bi-bar-chart-fill text-success"></i>
+                                        <strong>Best Ao5:</strong>
+                                        {% if session.best_ao5 %}
+                                            {{ "%.2f"|format(session.best_ao5) }}s
+                                        {% else %}
+                                            N/A
+                                        {% endif %}
+                                    </li>
+                                    <li class="mb-2">
+                                        <i class="bi bi-graph-up text-info"></i>
+                                        <strong>Best Ao12:</strong>
+                                        {% if session.best_ao12 %}
+                                            {{ "%.2f"|format(session.best_ao12) }}s
+                                        {% else %}
+                                            N/A
+                                        {% endif %}
+                                    </li>
+                                    <li>
+                                        <i class="bi bi-calendar text-muted"></i>
+                                        <strong>Created:</strong>
+                                        <small class="text-muted">{{ session.created_at }}</small>
+                                    </li>
+                                </ul>
+                                <div class="d-grid gap-2">
+                                    <a href="/session/{{ session.id }}" class="btn btn-primary">
+                                        <i class="bi bi-eye"></i> View Details
+                                    </a>
+                                    <button class="btn btn-outline-danger btn-sm delete-session-btn"
+                                            data-session-id="{{ session.id }}"
+                                            data-session-name="{{ session.name }}">
+                                        <i class="bi bi-trash"></i> Delete Session
+                                    </button>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    {% endfor %}
+                </div>
+                {% else %}
+                <div class="alert alert-info d-flex align-items-center" role="alert">
+                    <i class="bi bi-info-circle-fill me-2"></i>
+                    <div>No sessions yet. Start timing to create your first session!</div>
+                </div>
+                {% endif %}
+
+                <div class="text-center mt-4">
+                    <a href="/" class="btn btn-outline-primary">
+                        <i class="bi bi-arrow-left"></i> Back to Timer
+                    </a>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script>
+document.addEventListener('click', async function(e) {
+    const renameBtn = e.target.closest('.rename-session-btn');
+    if (renameBtn) {
+        e.preventDefault();
+        const sessionId = renameBtn.dataset.sessionId;
+        const currentName = renameBtn.dataset.sessionName;
+
+        const newName = prompt('Enter new session name:', currentName);
+        if (!newName || newName.trim() === '') {
+            return;
+        }
+        if (newName.trim() === currentName) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/rename_session/${sessionId}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json'
+                },
+                body: JSON.stringify({
+                    name: newName.trim()
+                })
+            });
+
+            if (response.ok) {
+                const data = await response.json();
+                // Update the session name in DOM
+                document.getElementById(`session-name-${sessionId}`).textContent = data.name;
+                // Update the data attribute for future renames
+                renameBtn.dataset.sessionName = data.name;
+            } else {
+                const data = await response.json();
+                alert(`Error renaming session: ${data.error || 'Unknown error'}`);
+            }
+        } catch (error) {
+            console.error('Error renaming session:', error);
+            alert('Error renaming session. Please try again.');
+        }
+    }
+
+    // Event delegation 
+    const deleteBtn = e.target.closest('.delete-session-btn');
+    if (deleteBtn) {
+        e.preventDefault();
+        const sessionId = deleteBtn.dataset.sessionId;
+        const sessionName = deleteBtn.dataset.sessionName;
+
+        // Confirm deletion
+        if (!confirm(`Are you sure you want to delete "${sessionName}"?\n\nThis will permanently delete all solves in this session. This action cannot be undone.`)) {
+            return;
+        }
+
+        try {
+            const response = await fetch(`/delete_session/${sessionId}`, {
+                method: 'POST'
+            });
+
+            if (response.ok) {
+                // Reload page
+                window.location.reload();
+            } else {
+                const data = await response.json();
+                alert(`Error deleting session: ${data.error || 'Unknown error'}`);
+            }
+        } catch (error) {
+            console.error('Error deleting session:', error);
+            alert('Error deleting session. Please try again.');
+        }
+    }
+});
+</script>
+{% endblock %}

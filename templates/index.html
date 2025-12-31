@@ -1,0 +1,167 @@
+{% extends "layout.html" %}
+
+{% block title %}CubePulse{% endblock %}
+
+{% block content %}
+<div class="row justify-content-center">
+    <div class="col-lg-10 col-xl-8">
+        <!-- Timer Card -->
+        <div class="card shadow-lg border-0 mb-4 timer-card">
+            <div class="card-body p-4">
+                <!-- Session Header -->
+                <div class="d-flex justify-content-between align-items-center flex-wrap mb-4">
+                    <h2 class="mb-0">
+                        <i class="bi bi-collection"></i> {{ session_name }}
+                    </h2>
+                    <form action="/new_session" method="post" class="d-flex gap-2 mt-2 mt-md-0">
+                        <input type="text" name="name" class="form-control" placeholder="Session name" required>
+                        <button type="submit" class="btn btn-outline-primary">
+                            <i class="bi bi-plus-circle"></i> New
+                        </button>
+                    </form>
+                </div>
+
+                <!-- Scramble Display -->
+                <div class="scramble-display p-4 rounded mb-3" id="scramble">
+                    Click "New Scramble" to start
+                </div>
+
+                <div class="text-center mb-3">
+                    <button id="new-scramble-btn" class="btn btn-primary btn-lg">
+                        <i class="bi bi-shuffle"></i> New Scramble
+                    </button>
+                </div>
+
+                <!-- Timer Display -->
+                <div class="timer-display text-center my-4" id="timer">0.00</div>
+
+                <!-- Timer Instructions -->
+                <div class="text-center text-muted mb-3">
+                    <p class="mb-1"><i class="bi bi-keyboard"></i> Press and hold SPACE or tap and hold timer to start</p>
+                </div>
+
+                <!-- Timer State -->
+                <div class="text-center mb-3">
+                    <span class="badge bg-secondary fs-6" id="timer-state">Ready</span>
+                </div>
+
+                <!-- Penalty Buttons -->
+                <div class="d-flex justify-content-center gap-3 mb-4" id="penalty-buttons" style="display: none !important;">
+                    <button id="ok-btn" class="btn btn-success btn-lg px-4">
+                        <i class="bi bi-check-circle"></i> OK
+                    </button>
+                    <button id="plus-two-btn" class="btn btn-warning btn-lg px-4">
+                        <i class="bi bi-plus-circle"></i> +2
+                    </button>
+                    <button id="dnf-btn" class="btn btn-danger btn-lg px-4">
+                        <i class="bi bi-x-circle"></i> DNF
+                    </button>
+                </div>
+
+                <!-- Statistics -->
+                <div class="row g-3 mb-4">
+                    <div class="col-lg col-md-6 col-sm-6">
+                        <div class="stat-box text-center p-3 rounded">
+                            <div class="text-muted small mb-1"><i class="bi bi-calculator"></i> Average</div>
+                            <div class="fs-4 fw-bold text-primary">
+                                {% if avg %}
+                                    {{ "%.2f"|format(avg) }}s
+                                {% else %}
+                                    <small class="text-muted">N/A</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg col-md-6 col-sm-6">
+                        <div class="stat-box text-center p-3 rounded">
+                            <div class="text-muted small mb-1"><i class="bi bi-trophy"></i> Best</div>
+                            <div class="fs-4 fw-bold text-success">
+                                {% if best %}
+                                    {{ "%.2f"|format(best) }}s
+                                {% else %}
+                                    <small class="text-muted">N/A</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg col-md-4 col-sm-6">
+                        <div class="stat-box text-center p-3 rounded">
+                            <div class="text-muted small mb-1"><i class="bi bi-bar-chart-fill"></i> Best Ao5</div>
+                            <div class="fs-4 fw-bold text-success">
+                                {% if best_ao5 %}
+                                    {{ "%.2f"|format(best_ao5) }}s
+                                {% else %}
+                                    <small class="text-muted">N/A</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg col-md-4 col-sm-6">
+                        <div class="stat-box text-center p-3 rounded">
+                            <div class="text-muted small mb-1"><i class="bi bi-graph-up"></i> Best Ao12</div>
+                            <div class="fs-4 fw-bold text-info">
+                                {% if best_ao12 %}
+                                    {{ "%.2f"|format(best_ao12) }}s
+                                {% else %}
+                                    <small class="text-muted">N/A</small>
+                                {% endif %}
+                            </div>
+                        </div>
+                    </div>
+                    <div class="col-lg col-md-4 col-sm-6">
+                        <div class="stat-box text-center p-3 rounded">
+                            <div class="text-muted small mb-1"><i class="bi bi-hash"></i> Solves</div>
+                            <div class="fs-4 fw-bold text-primary">{{ num_solves }}</div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Recent Solves -->
+                <div class="recent-solves">
+                    <h3 class="mb-3">
+                        <i class="bi bi-list-ol"></i> Recent Solves
+                    </h3>
+                    <div class="table-responsive">
+                        <table class="table table-hover">
+                            <thead class="table-dark">
+                                <tr>
+                                    <th>#</th>
+                                    <th>Time</th>
+                                    <th>Scramble</th>
+                                    <th></th>
+                                </tr>
+                            </thead>
+                            <tbody id="solves-tbody">
+                                {% for solve in solves %}
+                                <tr>
+                                    <td>{{ loop.index }}</td>
+                                    <td>
+                                        {% if solve.dnf %}
+                                            <span class="badge bg-danger">DNF</span>
+                                        {% elif solve.plus_two %}
+                                            {{ "%.2f"|format(solve.time) }}s <span class="badge bg-warning text-dark">+2</span>
+                                        {% else %}
+                                            {{ "%.2f"|format(solve.time) }}s
+                                        {% endif %}
+                                    </td>
+                                    <td class="font-monospace small">{{ solve.scramble }}</td>
+                                    <td>
+                                        <button class="btn btn-sm btn-outline-danger" onclick="deleteSolve('{{ solve.id }}')">
+                                            <i class="bi bi-trash"></i>
+                                        </button>
+                                    </td>
+                                </tr>
+                                {% endfor %}
+                            </tbody>
+                        </table>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+{% endblock %}
+
+{% block scripts %}
+<script src="{{ url_for('static', filename='timer.js') }}"></script>
+{% endblock %}
